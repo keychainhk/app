@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Batch PNG to WebP Converter</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- JSZip for client-side ZIP generation (with graceful fallback if offline) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <style>
+    /* Checkerboard pattern to clearly display PNG/WebP transparency */
+    .checkerboard {
+      background-color: #e5e7eb;
+      background-image:
+        linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    }
+    .dark .checkerboard {
+      background-color: #1e293b;
+      background-image:
+        linear-gradient(45deg, #334155 25%, transparent 25%),
+        linear-gradient(-45deg, #334155 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #334155 75%),
+        linear-gradient(-45deg, transparent 75%, #334155 75%);
+    }
+    /* Custom subtle range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #cbd5e1;
+      outline: none;
+    }
+    .dark input[type="range"] {
+      background: #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #6366f1;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #6366f1;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen transition-colors duration-200 antialiased">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Main App Container -->
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+          <!-- Icon SVG -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Batch PNG to WebP</h1>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">100% local in-browser conversion &bull; No uploads &bull; Preserves transparency</p>
+        </div>
+      </div>
+
+      <!-- Theme Toggle -->
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <button id="themeToggle" type="button" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm" aria-label="Toggle color theme">
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+          <span class="hidden sm:inline" id="themeLabel">Light Mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Layout Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
+
+      <!-- Left Column: Settings & Controls -->
+      <aside class="lg:col-span-4 space-y-5">
+
+        <!-- Settings Card -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-5">
+          <h2 class="text-base font-semibold flex items-center gap-2">
+            <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            Conversion Settings
+          </h2>
+
+          <!-- Quality Controls -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <label for="qualitySlider" class="text-sm font-medium text-slate-700 dark:text-slate-300">WebP Quality</label>
+              <span id="qualityValue" class="text-sm font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">85%</span>
+            </div>
+            <input id="qualitySlider" type="range" min="1" max="100" value="85" class="w-full" />
+            <label class="flex items-center gap-2.5 cursor-pointer select-none pt-1">
+              <input id="losslessCheck" type="checkbox" class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 bg-white dark:bg-slate-800" />
+              <span class="text-sm text-slate-700 dark:text-slate-300">Lossless mode <span class="text-xs text-slate-400">(best quality, larger size)</span></span>
+            </label>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Note: Browser canvas encoding always preserves PNG alpha transparency.
+            </p>
+          </div>
+
+          <hr class="border-slate-200 dark:border-slate-800" />
+
+          <!-- Resize Options (No Upscale) -->
+          <div class="space-y-3">
+            <label class="flex items-center justify-between cursor-pointer select-none">
+              <span class="text-sm font-medium text-slate-700 dark:text-slate-300">Resize Images</span>
+              <input id="resizeToggle" type="checkbox" class="sr-only peer" />
+              <div class="w-10 h-5 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600 relative"></div>
+            </label>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Reduce resolution only &mdash; smaller images will <strong>never</strong> be upscaled.</p>
+
+            <!-- Resize Controls Container -->
+            <div id="resizeOptions" class="space-y-3 pt-1 opacity-50 pointer-events-none transition-opacity duration-200">
+              <div>
+                <label for="resizeMode" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Resize Mode</label>
+                <select id="resizeMode" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="maxWidth">Max Width</option>
+                  <option value="maxHeight">Max Height</option>
+                  <option value="fitBoth">Fit within (Max Width &amp; Height)</option>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div id="maxWidthGroup">
+                  <label for="maxWidthInput" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Max Width (px)</label>
+                  <input id="maxWidthInput" type="number" min="1" max="16384" value="1920" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div id="maxHeightGroup" class="hidden">
+                  <label for="maxHeightInput" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Max Height (px)</label>
+                  <input id="maxHeightInput" type="number" min="1" max="16384" value="1080" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Action Summary Card -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 dark:text-slate-400">Queued Files</span>
+            <span id="statTotalFiles" class="font-semibold tabular-nums">0</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 dark:text-slate-400">Converted</span>
+            <span id="statConvertedFiles" class="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">0</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-500 dark:text-slate-400">Total Saved</span>
+            <span id="statTotalSaved" class="font-semibold tabular-nums">—</span>
+          </div>
+
+          <!-- Progress Bar -->
+          <div id="progressWrapper" class="hidden space-y-1.5 pt-1">
+            <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span id="progressLabel">Converting...</span>
+              <span id="progressPercent" class="tabular-nums">0%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div id="progressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 pt-2">
+            <button id="convertAllBtn" type="button" disabled class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Convert All
+            </button>
+
+            <button id="downloadZipBtn" type="button" disabled class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download All as ZIP
+            </button>
+
+            <button id="clearQueueBtn" type="button" disabled class="w-full py-2 px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 dark:text-slate-300 font-medium text-sm transition">
+              Clear Queue
+            </button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Column: Drop Zone & File Queue -->
+      <main class="lg:col-span-8 space-y-5">
+
+        <!-- Drag & Drop Zone -->
+        <div id="dropZone" class="group relative rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-500 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center transition cursor-pointer shadow-sm">
+          <input id="fileInput" type="file" accept="image/png,.png" multiple class="hidden" />
+          <div class="mx-auto w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4 group-hover:scale-105 transition">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <p class="text-base sm:text-lg font-semibold">Drag &amp; drop PNG files here</p>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">or click to browse multiple files from your computer</p>
+          <button id="selectFilesBtn" type="button" class="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-sm hover:opacity-90 transition shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Select PNG Files
+          </button>
+        </div>
+
+        <!-- Queue List Header -->
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-sm font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Conversion Queue</h2>
+          <button id="addMoreBtn" type="button" class="hidden text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+            + Add more PNGs
+          </button>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center text-slate-400 dark:text-slate-500">
+          <p class="text-sm">No files in the queue yet. Drop PNG images above to get started.</p>
+        </div>
+
+        <!-- File Items Container -->
+        <div id="fileList" class="space-y-3"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Batch PNG to WebP Converter
+     * 100% client-side using HTML5 Canvas API.
+     */
+
+    // Application state
+    const state = {
+      files: [], // Array of queue item objects
+      isConverting: false,
+      nextId: 1
+    };
+
+    // DOM Elements
+    const el = {
+      themeToggle: document.getElementById('themeToggle'),
+      themeLabel: document.getElementById('themeLabel'),
+      qualitySlider: document.getElementById('qualitySlider'),
+      qualityValue: document.getElementById('qualityValue'),
+      losslessCheck: document.getElementById('losslessCheck'),
+      resizeToggle: document.getElementById('resizeToggle'),
+      resizeOptions: document.getElementById('resizeOptions'),
+      resizeMode: document.getElementById('resizeMode'),
+      maxWidthGroup: document.getElementById('maxWidthGroup'),
+      maxHeightGroup: document.getElementById('maxHeightGroup'),
+      maxWidthInput: document.getElementById('maxWidthInput'),
+      maxHeightInput: document.getElementById('maxHeightInput'),
+      dropZone: document.getElementById('dropZone'),
+      fileInput: document.getElementById('fileInput'),
+      selectFilesBtn: document.getElementById('selectFilesBtn'),
+      addMoreBtn: document.getElementById('addMoreBtn'),
+      emptyState: document.getElementById('emptyState'),
+      fileList: document.getElementById('fileList'),
+      convertAllBtn: document.getElementById('convertAllBtn'),
+      downloadZipBtn: document.getElementById('downloadZipBtn'),
+      clearQueueBtn: document.getElementById('clearQueueBtn'),
+      statTotalFiles: document.getElementById('statTotalFiles'),
+      statConvertedFiles: document.getElementById('statConvertedFiles'),
+      statTotalSaved: document.getElementById('statTotalSaved'),
+      progressWrapper: document.getElementById('progressWrapper'),
+      progressLabel: document.getElementById('progressLabel'),
+      progressPercent: document.getElementById('progressPercent'),
+      progressBar: document.getElementById('progressBar'),
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    // Utility: Format bytes nicely
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+      if (bytes === 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
+
+    // Utility: Replace file extension with .webp
+    function toWebpFilename(filename) {
+      return filename.replace(/\.png$/i, '') + '.webp';
+    }
+
+    // Utility: Show non-blocking toast message
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-slate-900 dark:bg-slate-800 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-500',
+        warning: 'bg-amber-600 text-white border-amber-500'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto rounded-xl border px-4 py-3 text-sm font-medium shadow-lg transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      el.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    // Theme toggle
+    function initTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      el.themeLabel.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+      el.themeToggle.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        const darkNow = document.documentElement.classList.contains('dark');
+        el.themeLabel.textContent = darkNow ? 'Light Mode' : 'Dark Mode';
+      });
+    }
+
+    // Quality & Lossless UI handlers
+    function initControls() {
+      el.qualitySlider.addEventListener('input', () => {
+        el.qualityValue.textContent = `${el.qualitySlider.value}%`;
+      });
+
+      el.losslessCheck.addEventListener('change', () => {
+        const isLossless = el.losslessCheck.checked;
+        el.qualitySlider.disabled = isLossless;
+        el.qualitySlider.classList.toggle('opacity-40', isLossless);
+        el.qualityValue.textContent = isLossless ? 'Lossless (100%)' : `${el.qualitySlider.value}%`;
+      });
+
+      el.resizeToggle.addEventListener('change', () => {
+        const enabled = el.resizeToggle.checked;
+        el.resizeOptions.classList.toggle('opacity-50', !enabled);
+        el.resizeOptions.classList.toggle('pointer-events-none', !enabled);
+      });
+
+      el.resizeMode.addEventListener('change', () => {
+        const mode = el.resizeMode.value;
+        el.maxWidthGroup.classList.toggle('hidden', mode === 'maxHeight');
+        el.maxHeightGroup.classList.toggle('hidden', mode === 'maxWidth');
+      });
+    }
+
+    // Calculate target dimensions strictly preserving aspect ratio with NO upscaling
+    function calculateDimensions(origW, origH) {
+      if (!el.resizeToggle.checked) {
+        return { width: origW, height: origH };
+      }
+
+      const mode = el.resizeMode.value;
+      const maxW = Math.max(1, parseInt(el.maxWidthInput.value, 10) || origW);
+      const maxH = Math.max(1, parseInt(el.maxHeightInput.value, 10) || origH);
+
+      let scale = 1;
+
+      if (mode === 'maxWidth') {
+        if (origW > maxW) {
+          scale = maxW / origW;
+        }
+      } else if (mode === 'maxHeight') {
+        if (origH > maxH) {
+          scale = maxH / origH;
+        }
+      } else if (mode === 'fitBoth') {
+        const scaleW = origW > maxW ? maxW / origW : 1;
+        const scaleH = origH > maxH ? maxH / origH : 1;
+        scale = Math.min(scaleW, scaleH);
+      }
+
+      // Strictly prevent upscaling
+      scale = Math.min(scale, 1);
+
+      return {
+        width: Math.max(1, Math.round(origW * scale)),
+        height: Math.max(1, Math.round(origH * scale))
+      };
+    }
+
+    // Add PNG files to the queue
+    function handleFiles(fileList) {
+      const files = Array.from(fileList);
+      let addedCount = 0;
+      let skippedCount = 0;
+
+      for (const file of files) {
+        const isPng = file.type === 'image/png' || /\.png$/i.test(file.name);
+        if (!isPng) {
+          skippedCount++;
+          continue;
+        }
+
+        const item = {
+          id: state.nextId++,
+          file,
+          name: file.name,
+          webpName: toWebpFilename(file.name),
+          originalSize: file.size,
+          originalUrl: URL.createObjectURL(file),
+          origW: null,
+          origH: null,
+          newW: null,
+          newH: null,
+          convertedBlob: null,
+          convertedUrl: null,
+          convertedSize: null,
+          status: 'queued', // 'queued' | 'converting' | 'done' | 'error'
+          errorMsg: ''
+        };
+
+        state.files.push(item);
+        addedCount++;
+      }
+
+      if (addedCount > 0) {
+        showToast(`Added ${addedCount} PNG file${addedCount > 1 ? 's' : ''} to queue.`, 'info');
+      }
+      if (skippedCount > 0) {
+        showToast(`Skipped ${skippedCount} non-PNG file${skippedCount > 1 ? 's' : ''}.`, 'warning');
+      }
+
+      renderQueue();
+      updateStats();
+    }
+
+    // Render the entire queue list
+    function renderQueue() {
+      const hasFiles = state.files.length > 0;
+      el.emptyState.classList.toggle('hidden', hasFiles);
+      el.addMoreBtn.classList.toggle('hidden', !hasFiles);
+      el.fileList.innerHTML = '';
+
+      for (const item of state.files) {
+        const card = document.createElement('div');
+        card.id = `file-card-${item.id}`;
+        card.className = 'bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4';
+
+        // Thumbnail with checkerboard background to verify transparency
+        const thumbSrc = item.convertedUrl || item.originalUrl;
+        const statusBadge = getStatusBadge(item.status);
+
+        // Size & dimension metrics
+        let dimText = item.origW && item.origH ? `${item.origW}×${item.origH}` : 'Pending';
+        if (item.newW && item.newH) {
+          dimText += ` → ${item.newW}×${item.newH}`;
+        }
+
+        let sizeText = formatBytes(item.originalSize);
+        let savingsHtml = '';
+        if (item.convertedSize !== null) {
+          sizeText += ` → ${formatBytes(item.convertedSize)}`;
+          const diff = item.originalSize - item.convertedSize;
+          const pct = item.originalSize > 0 ? ((diff / item.originalSize) * 100).toFixed(1) : 0;
+          if (diff >= 0) {
+            savingsHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">-${pct}%</span>`;
+          } else {
+            savingsHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">+${Math.abs(pct)}%</span>`;
+          }
+        }
+
+        card.innerHTML = `
+          <div class="flex items-center gap-3.5 flex-1 min-w-0">
+            <div class="checkerboard w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+              <img src="${thumbSrc}" alt="${escapeHtml(item.name)}" class="w-full h-full object-contain" />
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <p class="text-sm font-semibold truncate max-w-[200px] sm:max-w-[280px]" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</p>
+                ${statusBadge}
+              </div>
+              <div class="flex items-center gap-2 flex-wrap text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                <span>${sizeText}</span>
+                ${savingsHtml}
+                <span>&bull;</span>
+                <span>${dimText}</span>
+              </div>
+              ${item.errorMsg ? `<p class="text-xs text-rose-600 dark:text-rose-400">${escapeHtml(item.errorMsg)}</p>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 self-end sm:self-auto shrink-0">
+            ${item.status === 'done' && item.convertedUrl ? `
+              <button data-action="download" data-id="${item.id}" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download
+              </button>
+            ` : ''}
+            <button data-action="remove" data-id="${item.id}" type="button" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Remove from queue" aria-label="Remove file">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        `;
+
+        el.fileList.appendChild(card);
+      }
+
+      // Wire up card buttons
+      el.fileList.querySelectorAll('button[data-action="download"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const item = state.files.find(f => f.id === id);
+          if (item) downloadSingle(item);
+        });
+      });
+
+      el.fileList.querySelectorAll('button[data-action="remove"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.isConverting) return;
+          const id = Number(btn.dataset.id);
+          removeFile(id);
+        });
+      });
+    }
+
+    function getStatusBadge(status) {
+      switch (status) {
+        case 'queued':
+          return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Queued</span>`;
+        case 'converting':
+          return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-400 animate-pulse">Converting...</span>`;
+        case 'done':
+          return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">Done</span>`;
+        case 'error':
+          return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400">Error</span>`;
+        default:
+          return '';
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+    }
+
+    function updateStats() {
+      const total = state.files.length;
+      const doneItems = state.files.filter(f => f.status === 'done' && f.convertedSize !== null);
+      const converted = doneItems.length;
+
+      el.statTotalFiles.textContent = total;
+      el.statConvertedFiles.textContent = converted;
+
+      if (converted > 0) {
+        const origSum = doneItems.reduce((acc, f) => acc + f.originalSize, 0);
+        const convSum = doneItems.reduce((acc, f) => acc + f.convertedSize, 0);
+        const savedBytes = origSum - convSum;
+        const pct = origSum > 0 ? ((savedBytes / origSum) * 100).toFixed(1) : 0;
+        if (savedBytes >= 0) {
+          el.statTotalSaved.textContent = `${formatBytes(savedBytes)} (${pct}%)`;
+          el.statTotalSaved.className = 'font-semibold tabular-nums text-emerald-600 dark:text-emerald-400';
+        } else {
+          el.statTotalSaved.textContent = `+${formatBytes(Math.abs(savedBytes))} (${Math.abs(pct)}%)`;
+          el.statTotalSaved.className = 'font-semibold tabular-nums text-amber-600 dark:text-amber-400';
+        }
+      } else {
+        el.statTotalSaved.textContent = '—';
+        el.statTotalSaved.className = 'font-semibold tabular-nums';
+      }
+
+      el.convertAllBtn.disabled = total === 0 || state.isConverting;
+      el.downloadZipBtn.disabled = converted === 0 || state.isConverting;
+      el.clearQueueBtn.disabled = total === 0 || state.isConverting;
+    }
+
+    function removeFile(id) {
+      const idx = state.files.findIndex(f => f.id === id);
+      if (idx === -1) return;
+      const item = state.files[idx];
+      if (item.originalUrl) URL.revokeObjectURL(item.originalUrl);
+      if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
+      state.files.splice(idx, 1);
+      renderQueue();
+      updateStats();
+    }
+
+    function clearQueue() {
+      if (state.isConverting) return;
+      for (const item of state.files) {
+        if (item.originalUrl) URL.revokeObjectURL(item.originalUrl);
+        if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
+      }
+      state.files = [];
+      el.progressWrapper.classList.add('hidden');
+      renderQueue();
+      updateStats();
+      showToast('Queue cleared.', 'info');
+    }
+
+    // Load an image from an object URL
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Failed to decode PNG image.'));
+        img.src = url;
+      });
+    }
+
+    // Convert a single PNG queue item to WebP Blob preserving alpha transparency
+    async function convertItem(item) {
+      const img = await loadImage(item.originalUrl);
+      item.origW = img.naturalWidth;
+      item.origH = img.naturalHeight;
+
+      const { width, height } = calculateDimensions(item.origW, item.origH);
+      item.newW = width;
+      item.newH = height;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      // High-quality downscaling and clear canvas to strictly maintain alpha transparency
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      // WebP quality: lossless checkbox uses quality 1.0 (browser best effort for canvas.toBlob)
+      const quality = el.losslessCheck.checked ? 1.0 : (parseInt(el.qualitySlider.value, 10) / 100);
+
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (result) => {
+            if (result) resolve(result);
+            else reject(new Error('WebP encoding failed in this browser.'));
+          },
+          'image/webp',
+          quality
+        );
+      });
+
+      if (item.convertedUrl) {
+        URL.revokeObjectURL(item.convertedUrl);
+      }
+
+      item.convertedBlob = blob;
+      item.convertedSize = blob.size;
+      item.convertedUrl = URL.createObjectURL(blob);
+      item.status = 'done';
+      item.errorMsg = '';
+    }
+
+    // Convert all files in the queue sequentially with progress bar
+    async function convertAll() {
+      if (state.files.length === 0 || state.isConverting) return;
+
+      state.isConverting = true;
+      updateStats();
+
+      const total = state.files.length;
+      el.progressWrapper.classList.remove('hidden');
+      el.progressBar.style.width = '0%';
+      el.progressPercent.textContent = '0%';
+      el.progressLabel.textContent = `Converting 0 / ${total}...`;
+
+      let successCount = 0;
+      let errorCount = 0;
+
+      for (let i = 0; i < total; i++) {
+        const item = state.files[i];
+        item.status = 'converting';
+        item.errorMsg = '';
+        renderQueue();
+
+        try {
+          await convertItem(item);
+          successCount++;
+        } catch (err) {
+          item.status = 'error';
+          item.errorMsg = err.message || 'Unknown conversion error.';
+          errorCount++;
+        }
+
+        const pct = Math.round(((i + 1) / total) * 100);
+        el.progressBar.style.width = `${pct}%`;
+        el.progressPercent.textContent = `${pct}%`;
+        el.progressLabel.textContent = `Converted ${i + 1} / ${total}`;
+        renderQueue();
+        updateStats();
+      }
+
+      state.isConverting = false;
+      updateStats();
+
+      if (errorCount === 0) {
+        showToast(`Successfully converted ${successCount} file${successCount !== 1 ? 's' : ''} to WebP.`, 'success');
+      } else {
+        showToast(`Done with ${successCount} converted and ${errorCount} error${errorCount !== 1 ? 's' : ''}.`, 'warning');
+      }
+    }
+
+    // Download a single converted WebP file
+    function downloadSingle(item) {
+      if (!item.convertedUrl) return;
+      const a = document.createElement('a');
+      a.href = item.convertedUrl;
+      a.download = item.webpName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // Download all converted files as a ZIP (with graceful fallback to sequential downloads)
+    async function downloadAllAsZip() {
+      const doneItems = state.files.filter(f => f.status === 'done' && f.convertedBlob);
+      if (doneItems.length === 0) return;
+
+      // Graceful fallback if JSZip failed to load (e.g., offline)
+      if (typeof JSZip === 'undefined') {
+        showToast('JSZip unavailable (offline). Downloading files individually...', 'warning');
+        for (let i = 0; i < doneItems.length; i++) {
+          downloadSingle(doneItems[i]);
+          await new Promise(r => setTimeout(r, 250));
+        }
+        return;
+      }
+
+      try {
+        el.downloadZipBtn.disabled = true;
+        const zip = new JSZip();
+
+        // Handle duplicate filenames cleanly inside the ZIP
+        const nameCounts = {};
+        for (const item of doneItems) {
+          let filename = item.webpName;
+          if (nameCounts[filename]) {
+            nameCounts[filename]++;
+            const base = filename.replace(/\.webp$/i, '');
+            filename = `${base}_${nameCounts[filename]}.webp`;
+          } else {
+            nameCounts[filename] = 1;
+          }
+          zip.file(filename, item.convertedBlob);
+        }
+
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const zipUrl = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = zipUrl;
+        a.download = `converted-webp-${Date.now()}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(zipUrl), 1000);
+        showToast(`ZIP archive ready (${doneItems.length} files).`, 'success');
+      } catch (err) {
+        showToast('ZIP creation failed. Downloading files individually...', 'error');
+        for (const item of doneItems) {
+          downloadSingle(item);
+          await new Promise(r => setTimeout(r, 250));
+        }
+      } finally {
+        el.downloadZipBtn.disabled = false;
+      }
+    }
+
+    // Initialize drag & drop and click handlers
+    function initDropZone() {
+      const openPicker = () => el.fileInput.click();
+
+      el.selectFilesBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openPicker();
+      });
+
+      el.addMoreBtn.addEventListener('click', openPicker);
+
+      el.dropZone.addEventListener('click', openPicker);
+
+      el.fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+          handleFiles(e.target.files);
+          e.target.value = ''; // Reset so the same file can be re-selected
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach(evtName => {
+        el.dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.dropZone.classList.add('border-indigo-500', 'bg-indigo-50/50', 'dark:bg-indigo-500/10');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(evtName => {
+        el.dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          el.dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50', 'dark:bg-indigo-500/10');
+        });
+      });
+
+      el.dropZone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+          handleFiles(e.dataTransfer.files);
+        }
+      });
+    }
+
+    // App Boot
+    function init() {
+      initTheme();
+      initControls();
+      initDropZone();
+
+      el.convertAllBtn.addEventListener('click', convertAll);
+      el.downloadZipBtn.addEventListener('click', downloadAllAsZip);
+      el.clearQueueBtn.addEventListener('click', clearQueue);
+
+      updateStats();
+    }
+
+    init();
+  </script>
+</body>
+</html>
