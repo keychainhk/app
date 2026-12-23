@@ -36,7 +36,7 @@
 
     .container {
       width: 100%;
-      max-width: 1280px;
+      max-width: 1200px;
       margin: 0 auto;
       padding: 4rem 1.5rem 2rem;
       flex: 1;
@@ -76,17 +76,17 @@
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 1.25rem;
     }
 
-    @media (max-width: 1024px) {
+    @media (max-width: 960px) {
       .grid {
         grid-template-columns: repeat(2, 1fr);
       }
     }
 
-    @media (max-width: 560px) {
+    @media (max-width: 600px) {
       .grid {
         grid-template-columns: 1fr;
       }
@@ -181,11 +181,68 @@
     <header>
       <span class="badge">100% Client-Side • No Uploads</span>
       <h1>Batch Image Tools</h1>
-      <p>Fast, browser-based utilities for processing multiple images at once. Everything runs locally on your device.</p>
+      <p>Fast, browser-based utilities for processing multiple images, PDFs, and barcodes at once. Everything runs locally on your device.</p>
     </header>
 
     <main class="grid">
-      <!-- 1. Batch Image Resizer -->
+      <!-- 1st Row, 1: Batch Image Converter & Resizer -->
+      <a href="./batch_resizer_converter.html" class="card">
+        <div class="icon-box">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 2v6h-6"></path>
+            <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
+            <path d="M3 22v-6h6"></path>
+            <path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
+          </svg>
+        </div>
+        <h2>Image Converter &amp; Resizer</h2>
+        <p>Convert SVG, JPG, PNG, and WebP formats with transparency preservation, resolution, and quality controls.</p>
+        <div class="card-footer">
+          <span class="filename" title="batch_resizer_converter.html">batch_resizer_converter.html</span>
+          <span class="arrow">&rarr;</span>
+        </div>
+      </a>
+
+      <!-- 1st Row, 2: PDF to Image Converter -->
+      <a href="./pdf_to_img_converter.html" class="card">
+        <div class="icon-box">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+        </div>
+        <h2>PDF to Image Converter</h2>
+        <p>Convert selected PDF pages to JPG, PNG, or WebP with DPI resolution and color mode options.</p>
+        <div class="card-footer">
+          <span class="filename" title="pdf_to_img_converter.html">pdf_to_img_converter.html</span>
+          <span class="arrow">&rarr;</span>
+        </div>
+      </a>
+
+      <!-- 1st Row, 3: Batch Barcode Generator -->
+      <a href="./batch_barcode_generator.html" class="card">
+        <div class="icon-box">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+            <path d="M14 14h3v3h-3z"></path>
+            <path d="M18 18h3v3h-3z"></path>
+            <path d="M18 14h3"></path>
+            <path d="M14 18v3"></path>
+          </svg>
+        </div>
+        <h2>QR / Barcode Generator</h2>
+        <p>Batch generate QR, EAN-13, Code 128, and PDF417 codes as high-DPI raster images or vector SVG.</p>
+        <div class="card-footer">
+          <span class="filename" title="batch_barcode_generator.html">batch_barcode_generator.html</span>
+          <span class="arrow">&rarr;</span>
+        </div>
+      </a>
+
+      <!-- 2nd Row, 1: Batch Image Resizer -->
       <a href="./batch_image_resizer.html" class="card">
         <div class="icon-box">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -203,25 +260,7 @@
         </div>
       </a>
 
-      <!-- 2. Batch Image Converter & Resizer -->
-      <a href="./batch_resizer_converter.html" class="card">
-        <div class="icon-box">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 2v6h-6"></path>
-            <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
-            <path d="M3 22v-6h6"></path>
-            <path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
-          </svg>
-        </div>
-        <h2>Image Converter &amp; Resizer</h2>
-        <p>Convert JPG, PNG, and WebP formats with transparency preservation, resizing, and quality controls.</p>
-        <div class="card-footer">
-          <span class="filename" title="batch_resizer_converter.html">batch_resizer_converter.html</span>
-          <span class="arrow">&rarr;</span>
-        </div>
-      </a>
-
-      <!-- 3. Batch PNG to WebP Converter -->
+      <!-- 2nd Row, 2: Batch PNG to WebP Converter -->
       <a href="./batch_png_to_webp_converter.html" class="card">
         <div class="icon-box">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -238,7 +277,7 @@
         </div>
       </a>
 
-      <!-- 4. Batch Filename Watermarker -->
+      <!-- 2nd Row, 3: Batch Filename Watermarker -->
       <a href="./batch_filename_watermarker.html" class="card">
         <div class="icon-box">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -258,7 +297,7 @@
   </div>
 
   <footer>
-    <p>All tools run directly in your browser. Your images never leave your device.</p>
+    <p>All tools run directly in your browser. Your files never leave your device.</p>
   </footer>
 </body>
 </html>
