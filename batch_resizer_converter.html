@@ -844,7 +844,7 @@
         </div>
         <div>
           <h1>Batch Image Converter &amp; Resizer</h1>
-          <p>Convert JPG, PNG &amp; WebP with transparency preservation, resizing &amp; quality control.</p>
+          <p>Convert SVG, JPG, PNG &amp; WebP with transparency preservation, resolution &amp; quality controls.</p>
         </div>
       </div>
 
@@ -921,8 +921,21 @@
 
         <hr class="divider" />
 
-        <!-- Resize Mode -->
+        <!-- Output Resolution / DPI Scale -->
         <div class="form-group">
+          <label for="outputResolution">Output Resolution (DPI / Scale)</label>
+          <select id="outputResolution">
+            <option value="1" selected>1× — 72 DPI (Original / Web)</option>
+            <option value="2">2× — 150 DPI (Retina / Standard)</option>
+            <option value="3">3× — 216 DPI (High-Res)</option>
+            <option value="4">4× — 300 DPI (Print)</option>
+            <option value="custom">Custom (Use Resize Mode Below)</option>
+          </select>
+          <p class="hint-text" id="resolutionHint">Multiplies output pixel dimensions; ideal for sharp SVG rasterization.</p>
+        </div>
+
+        <!-- Resize Mode -->
+        <div class="form-group" id="resizeModeGroup">
           <label for="resizeMode">Resize Mode</label>
           <select id="resizeMode">
             <option value="original">Keep Original Size</option>
@@ -963,7 +976,7 @@
             <input type="checkbox" id="allowUpscale" />
             <span>Upscale if original is smaller than target</span>
           </label>
-          <p class="hint-text">Unchecked by default to keep smaller images sharp at original size.</p>
+          <p class="hint-text">Unchecked by default to keep smaller raster images sharp at original size.</p>
         </div>
 
         <hr class="divider" />
@@ -980,7 +993,7 @@
               <input type="text" id="fileSuffix" value="" placeholder="e.g. -web" />
             </div>
           </div>
-          <p class="hint-text" id="filenamePreview">Example: photo.webp</p>
+          <p class="hint-text" id="filenamePreview">Example: icon.webp</p>
         </div>
       </aside>
 
@@ -994,9 +1007,9 @@
             <line x1="12" y1="3" x2="12" y2="15"></line>
           </svg>
           <h2>Drag &amp; drop images here</h2>
-          <p>Supports JPG, PNG, and WebP • Multiple files allowed</p>
+          <p>Supports SVG, JPG, PNG, and WebP • Multiple files allowed</p>
           <button type="button" id="browseBtn" class="btn btn-primary">Select Images</button>
-          <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
+          <input type="file" id="fileInput" accept="image/svg+xml,.svg,image/jpeg,image/png,image/webp" multiple class="hidden" />
         </div>
 
         <!-- Batch Action Toolbar -->
@@ -1030,7 +1043,7 @@
 
         <!-- Queue List -->
         <div id="queueList" class="queue-list">
-          <div class="queue-empty">No images added yet. Drop some JPG, PNG, or WebP files above to get started.</div>
+          <div class="queue-empty">No images added yet. Drop some SVG, JPG, PNG, or WebP files above to get started.</div>
         </div>
       </main>
     </div>
@@ -1089,6 +1102,9 @@
       qualityRange: document.getElementById('qualityRange'),
       qualityVal: document.getElementById('qualityVal'),
       qualityHint: document.getElementById('qualityHint'),
+      outputResolution: document.getElementById('outputResolution'),
+      resolutionHint: document.getElementById('resolutionHint'),
+      resizeModeGroup: document.getElementById('resizeModeGroup'),
       resizeMode: document.getElementById('resizeMode'),
       dimensionsGroup: document.getElementById('dimensionsGroup'),
       widthField: document.getElementById('widthField'),
@@ -1135,7 +1151,14 @@
       return parseFloat((bytes / Math.pow(k, i)).toFixed(i === 0 ? 0 : 1)) + ' ' + sizes[i];
     }
 
-    function shortFormat(mime) {
+    function isSvgFile(fileOrType, name = '') {
+      const type = typeof fileOrType === 'string' ? fileOrType : (fileOrType?.type || '');
+      const fileName = (typeof fileOrType === 'object' && fileOrType?.name) ? fileOrType.name : name;
+      return type === 'image/svg+xml' || /\.svg$/i.test(fileName);
+    }
+
+    function shortFormat(mime, name = '') {
+      if (mime === 'image/svg+xml' || /\.svg$/i.test(name)) return 'SVG';
       if (mime === 'image/png') return 'PNG';
       if (mime === 'image/webp') return 'WebP';
       return 'JPG';
@@ -1168,18 +1191,60 @@
     }
 
     /* =========================================
+       SVG Dimension Parser
+       ========================================= */
+    function parseLength(val) {
+      if (!val) return null;
+      const num = parseFloat(val);
+      if (!Number.isFinite(num) || num <= 0) return null;
+      if (/cm$/i.test(val)) return num * 37.795;
+      if (/mm$/i.test(val)) return num * 3.7795;
+      if (/in$/i.test(val)) return num * 96;
+      if (/pt$/i.test(val)) return num * 1.3333;
+      if (/pc$/i.test(val)) return num * 16;
+      return num;
+    }
+
+    async function getSvgDimensions(file, img) {
+      try {
+        const text = await file.text();
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(text, 'image/svg+xml');
+        const svg = doc.querySelector('svg');
+        if (svg) {
+          const wAttr = parseLength(svg.getAttribute('width'));
+          const hAttr = parseLength(svg.getAttribute('height'));
+          if (wAttr && hAttr) return { w: Math.round(wAttr), h: Math.round(hAttr) };
+
+          const viewBox = svg.getAttribute('viewBox');
+          if (viewBox) {
+            const parts = viewBox.trim().split(/[\s,]+/).map(Number);
+            if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+              return { w: Math.round(parts[2]), h: Math.round(parts[3]) };
+            }
+          }
+        }
+      } catch (e) {
+        // Fallback below
+      }
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        return { w: img.naturalWidth, h: img.naturalHeight };
+      }
+      return { w: 512, h: 512 };
+    }
+
+    /* =========================================
        Alpha Transparency Detection
        ========================================= */
-    function detectTransparency(img, mimeType) {
-      // JPEG never has an alpha channel
+    function detectTransparency(img, mimeType, fileName = '') {
+      if (mimeType === 'image/svg+xml' || /\.svg$/i.test(fileName)) return true;
       if (mimeType === 'image/jpeg') return false;
 
       try {
-        // Downscale onto a small canvas for fast pixel inspection
         const maxDim = 256;
-        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-        const cw = Math.max(1, Math.round(img.naturalWidth * scale));
-        const ch = Math.max(1, Math.round(img.naturalHeight * scale));
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const cw = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+        const ch = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
 
         const canvas = document.createElement('canvas');
         canvas.width = cw;
@@ -1199,11 +1264,21 @@
     }
 
     /* =========================================
-       Resize Dimension Calculator
+       Resize & Resolution Dimension Calculator
        ========================================= */
-    function calculateTargetDimensions(origW, origH) {
+    function calculateTargetDimensions(origW, origH, isSvg = false) {
+      const resVal = el.outputResolution.value;
+
+      if (resVal !== 'custom') {
+        const multiplier = parseFloat(resVal) || 1;
+        return {
+          w: Math.max(1, Math.round(origW * multiplier)),
+          h: Math.max(1, Math.round(origH * multiplier))
+        };
+      }
+
       const mode = el.resizeMode.value;
-      const allowUpscale = el.allowUpscale.checked;
+      const allowUpscale = el.allowUpscale.checked || isSvg;
       let w = origW;
       let h = origH;
 
@@ -1259,24 +1334,35 @@
         ? 'PNG is lossless — quality slider does not apply.'
         : 'Applies to JPG and WebP lossy compression.';
 
-      // Resize Mode UI
-      const mode = el.resizeMode.value;
-      el.dimensionsGroup.classList.toggle('hidden', mode === 'original' || mode === 'percent');
-      el.percentGroup.classList.toggle('hidden', mode !== 'percent');
-      el.upscaleGroup.classList.toggle('hidden', mode === 'original');
+      // Resolution vs Custom Resize Mode UI
+      const isCustomRes = el.outputResolution.value === 'custom';
+      el.resizeModeGroup.classList.toggle('hidden', !isCustomRes);
+      el.upscaleGroup.classList.toggle('hidden', !isCustomRes || el.resizeMode.value === 'original');
 
+      const mode = el.resizeMode.value;
+      el.dimensionsGroup.classList.toggle('hidden', !isCustomRes || mode === 'original' || mode === 'percent');
+      el.percentGroup.classList.toggle('hidden', !isCustomRes || mode !== 'percent');
       el.widthField.classList.toggle('hidden', mode === 'height');
       el.heightField.classList.toggle('hidden', mode === 'width');
       el.percentVal.textContent = `${el.scalePercent.value}%`;
 
+      const resHints = {
+        '1': '1× (72 DPI): Keeps original pixel dimensions (or SVG viewBox).',
+        '2': '2× (150 DPI): Doubles output resolution for Retina / standard print.',
+        '3': '3× (216 DPI): Triples output resolution for high-DPI exports.',
+        '4': '4× (300 DPI): Quadruples output resolution for crisp print.',
+        'custom': 'Use Resize Mode below to set exact pixel dimensions or percentage.'
+      };
+      el.resolutionHint.textContent = resHints[el.outputResolution.value] || resHints['1'];
+
       // Filename preview
-      el.filenamePreview.textContent = `Example: ${buildOutputFilename('photo.png', outMime)}`;
+      el.filenamePreview.textContent = `Example: ${buildOutputFilename('icon.svg', outMime)}`;
 
       renderQueue();
     }
 
     [
-      el.outputFormat, el.qualityRange, el.resizeMode,
+      el.outputFormat, el.qualityRange, el.outputResolution, el.resizeMode,
       el.targetWidth, el.targetHeight, el.scalePercent,
       el.allowUpscale, el.filePrefix, el.fileSuffix
     ].forEach(ctrl => {
@@ -1310,28 +1396,36 @@
     /* =========================================
        File Loading & Drag/Drop
        ========================================= */
+    function isSupportedImage(file) {
+      const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
+      return validTypes.includes(file.type) || /\.svg$/i.test(file.name);
+    }
+
     function handleFiles(fileList) {
-      const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
-      const files = Array.from(fileList).filter(f => validTypes.includes(f.type));
+      const files = Array.from(fileList).filter(isSupportedImage);
 
       if (files.length === 0) {
-        showToast('Please select valid JPG, PNG, or WebP images.');
+        showToast('Please select valid SVG, JPG, PNG, or WebP files.');
         return;
       }
 
       files.forEach(file => {
+        const svg = isSvgFile(file);
+        const effectiveType = svg ? 'image/svg+xml' : file.type;
         const origUrl = URL.createObjectURL(file);
         const img = new Image();
-        img.onload = () => {
-          const hasAlpha = detectTransparency(img, file.type);
+        img.onload = async () => {
+          const dims = svg ? await getSvgDimensions(file, img) : { w: img.naturalWidth, h: img.naturalHeight };
+          const hasAlpha = detectTransparency(img, effectiveType, file.name);
           state.items.push({
             id: state.nextId++,
             file,
             name: file.name,
-            type: file.type,
+            type: effectiveType,
+            isSvg: svg,
             size: file.size,
-            origW: img.naturalWidth,
-            origH: img.naturalHeight,
+            origW: dims.w,
+            origH: dims.h,
             hasAlpha,
             origUrl,
             status: 'ready',
@@ -1417,7 +1511,9 @@
         const img = new Image();
         img.onload = () => {
           try {
-            const { w, h } = calculateTargetDimensions(img.naturalWidth, img.naturalHeight);
+            const baseW = item.origW || img.naturalWidth || 512;
+            const baseH = item.origH || img.naturalHeight || 512;
+            const { w, h } = calculateTargetDimensions(baseW, baseH, item.isSvg);
             const canvas = document.createElement('canvas');
             canvas.width = w;
             canvas.height = h;
@@ -1427,11 +1523,9 @@
             const quality = Math.min(1, Math.max(0.01, parseInt(el.qualityRange.value, 10) / 100));
 
             if (outMime === 'image/jpeg') {
-              // JPG does not support alpha: fill matte background first
               ctx.fillStyle = state.matteColor;
               ctx.fillRect(0, 0, w, h);
             } else {
-              // PNG and WebP: clear canvas to preserve transparency
               ctx.clearRect(0, 0, w, h);
             }
 
@@ -1581,10 +1675,10 @@
 
       if (state.modalShowOriginal || item.status !== 'done') {
         el.modalImage.src = item.origUrl;
-        el.modalMeta.textContent = `Original: ${shortFormat(item.type)} • ${item.origW}×${item.origH}px • ${formatBytes(item.size)}${item.hasAlpha ? ' • Has Transparency' : ''}`;
+        el.modalMeta.textContent = `Original: ${shortFormat(item.type, item.name)} • ${item.origW}×${item.origH}px • ${formatBytes(item.size)}${item.hasAlpha ? ' • Has Transparency' : ''}`;
       } else {
         el.modalImage.src = item.resultUrl;
-        el.modalMeta.textContent = `Converted: ${shortFormat(item.outMime)} • ${item.newW}×${item.newH}px • ${formatBytes(item.newSize)}`;
+        el.modalMeta.textContent = `Converted: ${shortFormat(item.outMime, item.outName)} • ${item.newW}×${item.newH}px • ${formatBytes(item.newSize)}`;
       }
       el.modalDownloadBtn.disabled = item.status !== 'done';
     }
@@ -1624,7 +1718,7 @@
       el.clearAllBtn.disabled = total === 0 || state.isProcessing;
 
       if (total === 0) {
-        el.queueList.innerHTML = '<div class="queue-empty">No images added yet. Drop some JPG, PNG, or WebP files above to get started.</div>';
+        el.queueList.innerHTML = '<div class="queue-empty">No images added yet. Drop some SVG, JPG, PNG, or WebP files above to get started.</div>';
         return;
       }
 
@@ -1632,11 +1726,11 @@
       el.queueList.innerHTML = '';
 
       state.items.forEach(item => {
-        const est = calculateTargetDimensions(item.origW, item.origH);
+        const est = calculateTargetDimensions(item.origW, item.origH, item.isSvg);
         const dimText = item.status === 'done'
           ? `${item.newW}×${item.newH}`
           : `~${est.w}×${est.h}`;
-        const outFmtLabel = item.status === 'done' ? shortFormat(item.outMime) : selectedFmtLabel;
+        const outFmtLabel = item.status === 'done' ? shortFormat(item.outMime, item.outName) : selectedFmtLabel;
 
         let sizeHtml = `<span>New: <strong>—</strong></span>`;
         if (item.status === 'done' && item.newSize != null) {
@@ -1668,7 +1762,7 @@
               ${item.hasAlpha ? '<span class="alpha-badge">Transparent</span>' : ''}
             </div>
             <div class="item-meta">
-              <span>Orig: <strong>${shortFormat(item.type)}</strong> • <strong>${item.origW}×${item.origH}</strong> (${formatBytes(item.size)})</span>
+              <span>Orig: <strong>${shortFormat(item.type, item.name)}</strong> • <strong>${item.origW}×${item.origH}</strong> (${formatBytes(item.size)})</span>
               <span>Target: <strong>${outFmtLabel}</strong> • <strong>${dimText}</strong></span>
               ${sizeHtml}
             </div>
