@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Batch Image Tools</title>
+  <title>Local Tools</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -38,13 +38,13 @@
       width: 100%;
       max-width: 1200px;
       margin: 0 auto;
-      padding: 4rem 1.5rem 2rem;
+      padding: 2.5rem 1.5rem 2rem;
       flex: 1;
     }
 
     header {
       text-align: center;
-      margin-bottom: 3.5rem;
+      margin-bottom: 2rem;
     }
 
     .badge {
@@ -58,13 +58,6 @@
       border-radius: 999px;
       margin-bottom: 1rem;
       letter-spacing: 0.02em;
-    }
-
-    h1 {
-      font-size: clamp(2rem, 4vw, 2.75rem);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      margin-bottom: 0.75rem;
     }
 
     header p {
@@ -123,6 +116,21 @@
       margin-bottom: 1.25rem;
     }
 
+    /* Distinct icon colors for quick recognition. */
+    .theme-blue { --tool-color: #58a6ff; --tool-bg: rgba(88, 166, 255, 0.15); }
+    .theme-red { --tool-color: #ff7b72; --tool-bg: rgba(255, 123, 114, 0.15); }
+    .theme-green { --tool-color: #56d364; --tool-bg: rgba(86, 211, 100, 0.15); }
+    .theme-purple { --tool-color: #d2a8ff; --tool-bg: rgba(210, 168, 255, 0.15); }
+    .theme-amber { --tool-color: #e3b341; --tool-bg: rgba(227, 179, 65, 0.15); }
+    .card .icon-box {
+      color: var(--tool-color);
+      background-color: var(--tool-bg);
+    }
+    .card:hover, .card:focus-visible {
+      border-color: var(--tool-color);
+    }
+    .card .arrow { color: var(--tool-color); }
+
     .card h2 {
       font-size: 1.15rem;
       font-weight: 600;
@@ -180,13 +188,11 @@
   <div class="container">
     <header>
       <span class="badge">100% Client-Side • No Uploads</span>
-      <h1>Batch Image Tools</h1>
-      <p>Fast, browser-based utilities for processing multiple images, PDFs, and barcodes at once. Everything runs locally on your device.</p>
+      <p>Browser-based tools for images, PDFs, barcodes, and color selection.</p>
     </header>
 
     <main class="grid">
-      <!-- 1st Row, 1: Batch Image Converter & Resizer -->
-      <a href="./batch_resizer_converter.html" class="card">
+      <a href="./batch_resizer_converter.html" class="card theme-blue">
         <div class="icon-box">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 2v6h-6"></path>
@@ -203,8 +209,7 @@
         </div>
       </a>
 
-      <!-- 1st Row, 2: PDF to Image Converter -->
-      <a href="./pdf_to_img_converter.html" class="card">
+      <a href="./pdf_to_img_converter.html" class="card theme-red">
         <div class="icon-box">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -221,8 +226,7 @@
         </div>
       </a>
 
-      <!-- 1st Row, 3: Batch Barcode Generator -->
-      <a href="./batch_barcode_generator.html" class="card">
+      <a href="./batch_barcode_generator.html" class="card theme-green">
         <div class="icon-box">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="7" height="7"></rect>
@@ -242,43 +246,25 @@
         </div>
       </a>
 
-      <!-- 2nd Row, 1: Batch Image Resizer -->
-      <a href="./batch_image_resizer.html" class="card">
+      <a href="./color_picker.html" class="card theme-purple">
         <div class="icon-box">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="15 3 21 3 21 9"></polyline>
-            <polyline points="9 21 3 21 3 15"></polyline>
-            <line x1="21" y1="3" x2="14" y2="10"></line>
-            <line x1="3" y1="21" x2="10" y2="14"></line>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.4-3.4 1.5 1.5 0 0 1 1.1-2.6h2a3 3 0 0 0 3-3c0-5-4-9-9-9z"></path>
+            <circle cx="7.5" cy="12" r="1" fill="#f472b6" stroke="none"></circle>
+            <circle cx="10" cy="7.5" r="1" fill="#fbbf24" stroke="none"></circle>
+            <circle cx="15" cy="7.5" r="1" fill="#60a5fa" stroke="none"></circle>
+            <circle cx="18" cy="11" r="1" fill="#34d399" stroke="none"></circle>
           </svg>
         </div>
-        <h2>Batch Image Resizer</h2>
-        <p>Resize multiple images at once to exact dimensions or scaled percentages.</p>
+        <h2>Color Picker</h2>
+        <p>Pick colors from a gradient, enter HEX codes, and compare RGB values with the closest CMYK print color.</p>
         <div class="card-footer">
-          <span class="filename" title="batch_image_resizer.html">batch_image_resizer.html</span>
+          <span class="filename" title="color_picker.html">color_picker.html</span>
           <span class="arrow">&rarr;</span>
         </div>
       </a>
 
-      <!-- 2nd Row, 2: Batch PNG to WebP Converter -->
-      <a href="./batch_png_to_webp_converter.html" class="card">
-        <div class="icon-box">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="17 8 12 3 7 8"></polyline>
-            <line x1="12" y1="3" x2="12" y2="15"></line>
-          </svg>
-        </div>
-        <h2>PNG to WebP Converter</h2>
-        <p>Convert PNG files to lightweight WebP format in bulk for faster web loading.</p>
-        <div class="card-footer">
-          <span class="filename" title="batch_png_to_webp_converter.html">batch_png_to_webp_converter.html</span>
-          <span class="arrow">&rarr;</span>
-        </div>
-      </a>
-
-      <!-- 2nd Row, 3: Batch Filename Watermarker -->
-      <a href="./batch_filename_watermarker.html" class="card">
+      <a href="./batch_filename_watermarker.html" class="card theme-amber">
         <div class="icon-box">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 7V4h16v3"></path>
