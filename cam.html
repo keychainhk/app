@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Timestamp Camera</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: rgba(20, 20, 22, 0.84);
+      --surface-solid: #161618;
+      --border: rgba(255, 255, 255, 0.16);
+      --text: #f5f5f7;
+      --text-muted: #a1a1a6;
+      --accent: #0a84ff;
+      --danger: #ff453a;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: #000000;
+      overflow: hidden;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      padding: calc(var(--safe-top) + 10px) 12px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #30d158;
+      flex-shrink: 0;
+    }
+
+    .res-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 24px 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      outline: none;
+      max-width: 155px;
+      text-overflow: ellipsis;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f5f5f7' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      background-size: 12px;
+    }
+
+    .res-select option {
+      background: #1c1c1e;
+      color: #f5f5f7;
+    }
+
+    /* Full-screen dark stage holding the locked 9:19.5 frame */
+    .stage {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(var(--safe-top) + 52px) 8px calc(var(--safe-bottom) + 108px);
+      overflow: hidden;
+      background: #000000;
+    }
+
+    .camera-frame {
+      position: relative;
+      aspect-ratio: 9 / 19.5;
+      height: 100%;
+      max-height: 100%;
+      max-width: 100%;
+      background: #0a0a0a;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background: #000000;
+    }
+
+    #video.mirrored {
+      transform: scaleX(-1);
+    }
+
+    /* Single centered two-row Arial watermark */
+    .watermark-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      text-align: center;
+      padding: 12px;
+      z-index: 4;
+      font-family: Arial, sans-serif;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.25;
+      letter-spacing: 0.03em;
+      text-shadow:
+        0 2px 6px rgba(0, 0, 0, 0.85),
+        0 0 2px rgba(0, 0, 0, 0.95),
+        -1px -1px 0 rgba(0, 0, 0, 0.5),
+         1px -1px 0 rgba(0, 0, 0, 0.5),
+        -1px  1px 0 rgba(0, 0, 0, 0.5),
+         1px  1px 0 rgba(0, 0, 0, 0.5);
+    }
+
+    .watermark-date,
+    .watermark-time {
+      font-size: clamp(20px, 5.5vw, 38px);
+    }
+
+    .watermark-time {
+      margin-top: 2px;
+    }
+
+    /* Shutter flash */
+    .flash {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 6;
+      transition: opacity 180ms ease-out;
+    }
+
+    .flash.active {
+      opacity: 0.85;
+      transition: none;
+    }
+
+    /* Bottom Bar */
+    .controls {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      padding: 16px 24px calc(var(--safe-bottom) + 20px);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0));
+    }
+
+    .controls-left {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .controls-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .icon-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .thumb-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      padding: 0;
+      cursor: pointer;
+      display: none;
+    }
+
+    .thumb-btn.visible {
+      display: block;
+    }
+
+    .thumb-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .shutter-btn {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      border: 4px solid #ffffff;
+      background: transparent;
+      padding: 5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .shutter-btn::after {
+      content: "";
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .shutter-btn:active {
+      transform: scale(0.94);
+    }
+
+    .shutter-btn:active::after {
+      transform: scale(0.88);
+      background: #d1d1d6;
+    }
+
+    .shutter-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Error Overlay */
+    .error-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: rgba(11, 11, 12, 0.96);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .error-overlay.visible {
+      display: flex;
+    }
+
+    .error-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .error-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: rgba(255, 69, 58, 0.16);
+      color: var(--danger);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .error-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .error-card p {
+      margin: 0 0 20px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Preview Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(0, 0, 0, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: none;
+      flex-direction: column;
+      padding: calc(var(--safe-top) + 16px) 16px calc(var(--safe-bottom) + 16px);
+    }
+
+    .modal.visible {
+      display: flex;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .modal-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .modal-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .modal-body img {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      object-fit: contain;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: calc(var(--safe-top) + 56px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(28, 28, 30, 0.94);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #captureCanvas {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Bar -->
+    <div class="top-bar">
+      <div class="top-left">
+        <div class="badge">
+          <span class="badge-dot"></span>
+          <span>JPG 85%</span>
+        </div>
+        <select id="resSelect" class="res-select" aria-label="Select camera resolution">
+          <option value="max" selected>Max (Auto / 4K+)</option>
+          <option value="4k">4K UHD (2160×3840)</option>
+          <option value="qhd">QHD (1440×2560)</option>
+          <option value="fhd">Full HD (1080×1920)</option>
+          <option value="hd">HD (720×1280)</option>
+        </select>
+      </div>
+      <div class="badge" id="resBadge">-- × -- px</div>
+    </div>
+
+    <!-- Centered 9:19.5 Viewfinder Stage -->
+    <div class="stage">
+      <div class="camera-frame">
+        <video id="video" autoplay playsinline muted></video>
+        <div class="watermark-overlay" aria-live="off">
+          <div class="watermark-date" id="liveDate">--</div>
+          <div class="watermark-time" id="liveTime">--</div>
+        </div>
+        <div class="flash" id="flash"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="controls">
+      <div class="controls-left">
+        <button class="thumb-btn" id="lastThumbBtn" title="View last captured photo" aria-label="View last captured photo">
+          <img id="lastThumbImg" alt="Last capture thumbnail" />
+        </button>
+      </div>
+
+      <button class="shutter-btn" id="shutterBtn" disabled aria-label="Take photo"></button>
+
+      <div class="controls-right">
+        <button class="icon-btn" id="flipBtn" title="Switch camera" aria-label="Switch camera">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Error Overlay -->
+    <div class="error-overlay" id="errorOverlay">
+      <div class="error-card">
+        <div class="error-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+            <line x1="2" y1="2" x2="22" y2="22" />
+          </svg>
+        </div>
+        <h2 id="errorTitle">Camera Unavailable</h2>
+        <p id="errorMessage">Please allow camera access and open this page over HTTPS (or localhost / 127.0.0.1).</p>
+        <button class="btn btn-primary" id="retryBtn">Try Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Post-Capture Preview Modal -->
+  <div class="modal" id="previewModal" role="dialog" aria-modal="true" aria-label="Captured photo preview">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modalFilename">photo.jpg</div>
+        <div class="modal-meta" id="modalMeta">JPEG 85%</div>
+      </div>
+      <button class="icon-btn" id="closeModalIcon" aria-label="Close preview">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <img id="previewImg" alt="Captured watermarked photo" />
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" id="closeBtn">Close</button>
+      <button class="btn btn-primary" id="downloadAgainBtn">Download Again</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast">Saved!</div>
+
+  <!-- Offscreen Processing Canvas -->
+  <canvas id="captureCanvas"></canvas>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const video = document.getElementById('video');
+      const liveDateEl = document.getElementById('liveDate');
+      const liveTimeEl = document.getElementById('liveTime');
+      const resSelect = document.getElementById('resSelect');
+      const resBadge = document.getElementById('resBadge');
+      const flashEl = document.getElementById('flash');
+
+      const shutterBtn = document.getElementById('shutterBtn');
+      const flipBtn = document.getElementById('flipBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const lastThumbBtn = document.getElementById('lastThumbBtn');
+      const lastThumbImg = document.getElementById('lastThumbImg');
+
+      const errorOverlay = document.getElementById('errorOverlay');
+      const errorTitle = document.getElementById('errorTitle');
+      const errorMessage = document.getElementById('errorMessage');
+
+      const previewModal = document.getElementById('previewModal');
+      const previewImg = document.getElementById('previewImg');
+      const modalFilename = document.getElementById('modalFilename');
+      const modalMeta = document.getElementById('modalMeta');
+      const closeModalIcon = document.getElementById('closeModalIcon');
+      const closeBtn = document.getElementById('closeBtn');
+      const downloadAgainBtn = document.getElementById('downloadAgainBtn');
+
+      const toastEl = document.getElementById('toast');
+      const canvas = document.getElementById('captureCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const TARGET_RATIO = 9 / 19.5;
+
+      const RESOLUTION_PRESETS = {
+        max: { width: 4096, height: 2160 },
+        '4k': { width: 3840, height: 2160 },
+        qhd: { width: 2560, height: 1440 },
+        fhd: { width: 1920, height: 1080 },
+        hd: { width: 1280, height: 720 }
+      };
+
+      let stream = null;
+      let imageCapture = null;
+      let facingMode = 'environment';
+      let lastBlobUrl = null;
+      let lastFilename = '';
+      let toastTimer = null;
+
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function getTimestampParts(date) {
+        const d = date || new Date();
+        const y = d.getFullYear();
+        const m = pad2(d.getMonth() + 1);
+        const day = pad2(d.getDate());
+        const hh = pad2(d.getHours());
+        const mm = pad2(d.getMinutes());
+        const ss = pad2(d.getSeconds());
+        return {
+          dateStr: y + '-' + m + '-' + day,
+          timeStr: hh + ':' + mm + ':' + ss,
+          fileStr: y + m + day + '_' + hh + mm + ss
+        };
+      }
+
+      function updateLiveWatermark() {
+        const parts = getTimestampParts();
+        liveDateEl.textContent = parts.dateStr;
+        liveTimeEl.textContent = parts.timeStr;
+      }
+
+      // Immediately populate watermark and keep updating every 250ms
+      updateLiveWatermark();
+      setInterval(updateLiveWatermark, 250);
+
+      function formatBytes(bytes) {
+        if (bytes >= 1024 * 1024) {
+          return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+        return Math.round(bytes / 1024) + ' KB';
+      }
+
+      function getCropRect(srcW, srcH) {
+        const srcRatio = srcW / srcH;
+        let cropW, cropH, sx, sy;
+
+        if (srcRatio > TARGET_RATIO) {
+          cropH = srcH;
+          cropW = Math.round(srcH * TARGET_RATIO);
+          sx = Math.round((srcW - cropW) / 2);
+          sy = 0;
+        } else {
+          cropW = srcW;
+          cropH = Math.round(srcW / TARGET_RATIO);
+          sx = 0;
+          sy = Math.round((srcH - cropH) / 2);
+        }
+
+        return { sx: sx, sy: sy, cropW: cropW, cropH: cropH };
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('visible');
+        }, 2200);
+      }
+
+      function showError(title, message) {
+        errorTitle.textContent = title;
+        errorMessage.textContent = message;
+        errorOverlay.classList.add('visible');
+        shutterBtn.disabled = true;
+      }
+
+      function hideError() {
+        errorOverlay.classList.remove('visible');
+      }
+
+      function stopStream() {
+        imageCapture = null;
+        if (stream) {
+          stream.getTracks().forEach(function (track) {
+            track.stop();
+          });
+          stream = null;
+        }
+      }
+
+      function setupImageCapture(mediaStream) {
+        imageCapture = null;
+        if (typeof ImageCapture === 'function') {
+          const track = mediaStream.getVideoTracks()[0];
+          if (track) {
+            try {
+              imageCapture = new ImageCapture(track);
+            } catch (e) {
+              imageCapture = null;
+            }
+          }
+        }
+      }
+
+      function updateResolutionBadge() {
+        if (video.videoWidth && video.videoHeight) {
+          const rect = getCropRect(video.videoWidth, video.videoHeight);
+          resBadge.textContent = rect.cropW + ' × ' + rect.cropH + ' px';
+          shutterBtn.disabled = false;
+        }
+      }
+
+      async function requestMediaStream(targetRes) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: {
+              facingMode: { ideal: facingMode },
+              width: { ideal: targetRes.width },
+              height: { ideal: targetRes.height }
+            }
+          });
+        } catch (err) {
+          if (err && (err.name === 'OverconstrainedError' || err.name === 'ConstraintNotSatisfiedError')) {
+            return await navigator.mediaDevices.getUserMedia({
+              audio: false,
+              video: { facingMode: facingMode }
+            });
+          }
+          throw err;
+        }
+      }
+
+      async function startCamera() {
+        hideError();
+        stopStream();
+        shutterBtn.disabled = true;
+
+        const isLocalhost =
+          location.hostname === 'localhost' ||
+          location.hostname === '127.0.0.1' ||
+          location.hostname === '[::1]';
+
+        if (!window.isSecureContext && !isLocalhost) {
+          showError(
+            'HTTPS Required',
+            'Mobile browsers require HTTPS (or localhost / 127.0.0.1) for camera access. Open this app via GitHub Pages or a local server.'
+          );
+          return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError(
+            'Browser Not Supported',
+            'Your browser does not support camera access. Please open this page in Chrome on Android or Safari on iOS.'
+          );
+          return;
+        }
+
+        const targetRes = RESOLUTION_PRESETS[resSelect.value] || RESOLUTION_PRESETS.max;
+
+        try {
+          stream = await requestMediaStream(targetRes);
+          setupImageCapture(stream);
+
+          video.srcObject = stream;
+          video.classList.toggle('mirrored', facingMode === 'user');
+          await video.play();
+
+          if (video.videoWidth && video.videoHeight) {
+            updateResolutionBadge();
+          } else {
+            video.addEventListener('loadedmetadata', updateResolutionBadge, { once: true });
+          }
+        } catch (err) {
+          console.error('Camera start failed:', err);
+          if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+            showError(
+              'Camera Permission Denied',
+              'Please allow camera access in your browser site settings, then tap "Try Again".'
+            );
+          } else if (err && err.name === 'NotFoundError') {
+            showError(
+              'No Camera Found',
+              'No camera was detected on this device.'
+            );
+          } else {
+            showError(
+              'Camera Error',
+              'Could not start camera: ' + (err && err.message ? err.message : 'Unknown error')
+            );
+          }
+        }
+      }
+
+      function triggerDownload(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      async function getBestSourceFrame() {
+        if (imageCapture && resSelect.value === 'max') {
+          try {
+            const photoBlob = await imageCapture.takePhoto();
+            if (typeof createImageBitmap === 'function') {
+              const bitmap = await createImageBitmap(photoBlob);
+              return {
+                source: bitmap,
+                width: bitmap.width,
+                height: bitmap.height,
+                cleanup: function () {
+                  if (bitmap.close) bitmap.close();
+                }
+              };
+            }
+          } catch (err) {
+            console.warn('ImageCapture fallback to video:', err);
+          }
+        }
+
+        return {
+          source: video,
+          width: video.videoWidth,
+          height: video.videoHeight,
+          cleanup: function () {}
+        };
+      }
+
+      async function capturePhoto() {
+        if (!video.videoWidth || !video.videoHeight) return;
+
+        shutterBtn.disabled = true;
+        flashEl.classList.add('active');
+        setTimeout(function () {
+          flashEl.classList.remove('active');
+        }, 120);
+
+        let frame = null;
+        try {
+          frame = await getBestSourceFrame();
+          const rect = getCropRect(frame.width, frame.height);
+
+          canvas.width = rect.cropW;
+          canvas.height = rect.cropH;
+
+          ctx.save();
+          if (facingMode === 'user') {
+            ctx.translate(rect.cropW, 0);
+            ctx.scale(-1, 1);
+          }
+          ctx.drawImage(
+            frame.source,
+            rect.sx,
+            rect.sy,
+            rect.cropW,
+            rect.cropH,
+            0,
+            0,
+            rect.cropW,
+            rect.cropH
+          );
+          ctx.restore();
+
+          // Centered two-row Arial watermark scaled proportionally
+          const parts = getTimestampParts();
+          const fontSize = Math.round(rect.cropW * 0.085);
+          const lineHeight = fontSize * 1.25;
+          const centerX = rect.cropW / 2;
+          const centerY = rect.cropH / 2;
+
+          ctx.save();
+          ctx.font = 'bold ' + fontSize + 'px Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+          ctx.shadowBlur = Math.max(4, Math.round(fontSize * 0.14));
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = Math.max(2, Math.round(fontSize * 0.04));
+
+          ctx.lineJoin = 'round';
+          ctx.miterLimit = 2;
+          ctx.lineWidth = Math.max(2, Math.round(fontSize * 0.08));
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+          ctx.fillStyle = '#FFFFFF';
+
+          const row1Y = centerY - lineHeight / 2;
+          const row2Y = centerY + lineHeight / 2;
+
+          ctx.strokeText(parts.dateStr, centerX, row1Y);
+          ctx.fillText(parts.dateStr, centerX, row1Y);
+
+          ctx.strokeText(parts.timeStr, centerX, row2Y);
+          ctx.fillText(parts.timeStr, centerX, row2Y);
+          ctx.restore();
+
+          const filename = 'photo_' + parts.fileStr + '.jpg';
+
+          canvas.toBlob(
+            function (blob) {
+              shutterBtn.disabled = false;
+              if (!blob) {
+                showToast('Failed to export photo');
+                return;
+              }
+
+              if (lastBlobUrl) {
+                URL.revokeObjectURL(lastBlobUrl);
+              }
+
+              lastBlobUrl = URL.createObjectURL(blob);
+              lastFilename = filename;
+
+              lastThumbImg.src = lastBlobUrl;
+              lastThumbBtn.classList.add('visible');
+
+              previewImg.src = lastBlobUrl;
+              modalFilename.textContent = filename;
+              modalMeta.textContent =
+                rect.cropW + ' × ' + rect.cropH + ' px • 9:19.5 • ' + formatBytes(blob.size) + ' • JPG 85%';
+              previewModal.classList.add('visible');
+
+              triggerDownload(lastBlobUrl, filename);
+              showToast('Photo saved (JPG 85%)');
+            },
+            'image/jpeg',
+            0.85
+          );
+        } catch (err) {
+          console.error('Capture failed:', err);
+          shutterBtn.disabled = false;
+          showToast('Capture failed');
+        } finally {
+          if (frame && frame.cleanup) {
+            frame.cleanup();
+          }
+        }
+      }
+
+      shutterBtn.addEventListener('click', capturePhoto);
+
+      resSelect.addEventListener('change', function () {
+        const label = resSelect.options[resSelect.selectedIndex].text;
+        showToast('Switching to ' + label + '...');
+        startCamera();
+      });
+
+      flipBtn.addEventListener('click', function () {
+        facingMode = facingMode === 'environment' ? 'user' : 'environment';
+        startCamera();
+      });
+
+      retryBtn.addEventListener('click', startCamera);
+
+      lastThumbBtn.addEventListener('click', function () {
+        if (lastBlobUrl) {
+          previewModal.classList.add('visible');
+        }
+      });
+
+      function closeModal() {
+        previewModal.classList.remove('visible');
+      }
+
+      closeModalIcon.addEventListener('click', closeModal);
+      closeBtn.addEventListener('click', closeModal);
+
+      downloadAgainBtn.addEventListener('click', function () {
+        if (lastBlobUrl && lastFilename) {
+          triggerDownload(lastBlobUrl, lastFilename);
+          showToast('Download started');
+        }
+      });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+          stopStream();
+        } else if (!errorOverlay.classList.contains('visible')) {
+          startCamera();
+        }
+      });
+
+      window.addEventListener('load', startCamera);
+    })();
+  </script>
+</body>
+</html>
