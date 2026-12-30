@@ -13,9 +13,11 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(1.75rem, 5vw, 2.5rem); }
 .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; }
 label { font-weight: 650; }
 textarea { display: block; width: 100%; min-height: 15rem; margin-top: .35rem; resize: vertical; }
-button, textarea { font: inherit; color: inherit; border: 1px solid #819d99; border-radius: .5rem; padding: .55rem .75rem; background: white; }
-button { min-height: 44px; }
-button { cursor: pointer; font-weight: 650; }
+.home, button, textarea { font: inherit; color: inherit; border: 1px solid #819d99; border-radius: .5rem; padding: .55rem .75rem; background: white; }
+.home, button { min-height: 44px; }
+.home, button { cursor: pointer; font-weight: 650; }
+.home { display: inline-block; margin-bottom: 1rem; text-decoration: none; }
+.home:hover { border-color: #12634f; color: #12634f; }
 button:disabled { opacity: .55; cursor: default; }
 .copy { color: white; background: #12634f; border-color: #12634f; }
 :focus-visible { outline: 3px solid #137361; outline-offset: 2px; }
@@ -29,6 +31,7 @@ button:disabled { opacity: .55; cursor: default; }
 </head>
 <body>
 <main>
+    <a class="home" href="./index.html">← 返回首頁</a>
     <h1>繁簡中文轉換</h1>
     <div class="panels">
         <section aria-labelledby="traditional-label">
